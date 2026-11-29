@@ -3,6 +3,8 @@ package service;
 import domain.Customer;
 import domain.Event;
 import domain.Ticket;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
@@ -13,17 +15,23 @@ import java.util.ArrayList;
 import java.util.List;
 
 public class TicketService {
+    private static final Logger LOGGER = LoggerFactory.getLogger(TicketService.class);
     private static final String EVENTS_FILE = "./src/main/java/Storage/events.ser";
     private static final String CUSTOMERS_FILE = "./src/main/java/Storage/customers.ser";
 
     public boolean buy(int eventId, Customer customer) {
+        LOGGER.info(
+                "Запрос на покупку билета: мероприятие id={}, покупатель id={}",
+                eventId,
+                customer.getId()
+        );
         List<Event> events;
         try (ObjectInputStream ois = new ObjectInputStream(
                 new FileInputStream(EVENTS_FILE)
         )) {
             events = (List<Event>) ois.readObject();
         } catch (Exception ex) {
-            System.out.println("Не удалось прочитать данные");
+            LOGGER.error("Ошибка покупки билета: не удалось прочитать данные мероприятий", ex);
             return false;
         }
 
@@ -32,7 +40,7 @@ public class TicketService {
                 .findFirst()
                 .orElse(null);
         if (event == null) {
-            System.out.println("Мероприятие не найдено");
+            LOGGER.warn("Мероприятие не найдено: id={}", eventId);
             return false;
         }
 
@@ -56,13 +64,25 @@ public class TicketService {
                         && t.getCustomer().getId().equals(customer.getId()));
 
         if (!hasTickets) {
-            System.out.println("Нет свободных мест");
+            LOGGER.warn(
+                    "Попытка покупки при отсутствии свободных мест: мероприятие id={}, покупатель id={}",
+                    eventId,
+                    customer.getId()
+            );
         }
         if (!hasEnoughMoney) {
-            System.out.println("Недостаточно средств");
+            LOGGER.warn(
+                    "Недостаточно средств для покупки билета: мероприятие id={}, покупатель id={}",
+                    eventId,
+                    customer.getId()
+            );
         }
         if (alreadyHasTicket) {
-            System.out.println("У вас уже есть билет на это мероприятие");
+            LOGGER.warn(
+                    "У покупателя уже есть билет: мероприятие id={}, покупатель id={}",
+                    eventId,
+                    customer.getId()
+            );
         }
         if (!hasTickets || !hasEnoughMoney || alreadyHasTicket) {
             return false;
@@ -79,21 +99,35 @@ public class TicketService {
         customer.setBalance(customer.getBalance() - event.getTicketPrice());
 
         if (saveEvents(events) && saveCustomer(customer)) {
-            System.out.println("Билет успешно куплен");
+            LOGGER.info(
+                    "Билет успешно куплен: мероприятие id={}, покупатель id={}, цена={}",
+                    eventId,
+                    customer.getId(),
+                    event.getTicketPrice()
+            );
             return true;
         }
-        System.out.println("Не удалось сохранить данные");
+        LOGGER.error(
+                "Ошибка покупки билета: не удалось сохранить данные, мероприятие id={}, покупатель id={}",
+                eventId,
+                customer.getId()
+        );
         return false;
     }
 
     public boolean returnTicket(int eventId, Customer customer) {
+        LOGGER.info(
+                "Запрос на возврат билета: мероприятие id={}, покупатель id={}",
+                eventId,
+                customer.getId()
+        );
         List<Event> events;
         try (ObjectInputStream ois = new ObjectInputStream(
                 new FileInputStream(EVENTS_FILE)
         )) {
             events = (List<Event>) ois.readObject();
         } catch (Exception ex) {
-            System.out.println("Не удалось прочитать данные");
+            LOGGER.error("Ошибка возврата билета: не удалось прочитать данные мероприятий", ex);
             return false;
         }
 
@@ -102,13 +136,17 @@ public class TicketService {
                 .findFirst()
                 .orElse(null);
         if (event == null) {
-            System.out.println("Мероприятие не найдено");
+            LOGGER.warn("Мероприятие не найдено: id={}", eventId);
             return false;
         }
 
         List<Ticket> tickets = event.getTickets();
         if (tickets == null || tickets.isEmpty()) {
-            System.out.println("У вас нет билета на это мероприятие");
+            LOGGER.warn(
+                    "Нет билета для возврата: мероприятие id={}, покупатель id={}",
+                    eventId,
+                    customer.getId()
+            );
             return false;
         }
 
@@ -120,7 +158,11 @@ public class TicketService {
                 .findFirst()
                 .orElse(null);
         if (ticket == null) {
-            System.out.println("У вас нет билета на это мероприятие");
+            LOGGER.warn(
+                    "Нет билета для возврата: мероприятие id={}, покупатель id={}",
+                    eventId,
+                    customer.getId()
+            );
             return false;
         }
 
@@ -128,10 +170,19 @@ public class TicketService {
         customer.setBalance(customer.getBalance() + ticket.getPrice());
 
         if (saveEvents(events) && saveCustomer(customer)) {
-            System.out.println("Билет успешно отменён");
+            LOGGER.info(
+                    "Билет успешно возвращён: мероприятие id={}, покупатель id={}, сумма={}",
+                    eventId,
+                    customer.getId(),
+                    ticket.getPrice()
+            );
             return true;
         }
-        System.out.println("Не удалось сохранить данные");
+        LOGGER.error(
+                "Ошибка возврата билета: не удалось сохранить данные, мероприятие id={}, покупатель id={}",
+                eventId,
+                customer.getId()
+        );
         return false;
     }
 
@@ -143,6 +194,7 @@ public class TicketService {
             oos.writeObject(events);
             return true;
         } catch (IOException ex) {
+            LOGGER.error("Не удалось сохранить мероприятия", ex);
             return false;
         }
     }
@@ -154,6 +206,7 @@ public class TicketService {
         )) {
             customers = (List<Customer>) ois.readObject();
         } catch (Exception ex) {
+            LOGGER.error("Не удалось прочитать список покупателей", ex);
             return false;
         }
 
@@ -175,6 +228,7 @@ public class TicketService {
             oos.writeObject(customers);
             return true;
         } catch (IOException ex) {
+            LOGGER.error("Не удалось сохранить покупателя id={}", customer.getId(), ex);
             return false;
         }
     }

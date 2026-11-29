@@ -1,16 +1,9 @@
 import domain.Customer;
-import domain.Event;
-import repository.EventRepository;
 import repository.EventRepositoryImpl;
 import service.CustomerService;
 import service.EventService;
 import service.TicketService;
 
-import java.io.EOFException;
-import java.io.FileInputStream;
-import java.io.IOException;
-import java.io.ObjectInputStream;
-import java.util.List;
 import java.util.Scanner;
 
 //TIP To <b>Run</b> code, press <shortcut actionId="Run"/> or
@@ -37,21 +30,23 @@ public class Main {
             System.out.println("5 чтобы пополнить баланс");
             System.out.println("0 чтобы выйти");
             option = scanner.nextInt();
-            if(option == 1) {
+            if (option == 1) {
                 eventService.getEvents();
-            } else if(option == 2) {
+            } else if (option == 2) {
                 System.out.println("Введите нзвание мероприятия");
                 int eventId = scanner.nextInt();
                 ticketService.buy(eventId, customer);
-            } else if(option == 3) {
+            } else if (option == 3) {
                 System.out.println("Введите нзвание мероприятия");
                 int eventId = scanner.nextInt();
                 ticketService.returnTicket(eventId, customer);
-            } else if(option == 4) {
-                if(eventService.addEvent())
+            } else if (option == 4) {
+                if (eventService.addEvent()) {
                     System.out.println("Успешно добавлено");
-                else System.out.println("Ошибка добавления");
-            } else if(option == 5) {
+                } else {
+                    System.out.println("Ошибка добавления");
+                }
+            } else if (option == 5) {
                 customerService.topUp(customer);
             }
         }

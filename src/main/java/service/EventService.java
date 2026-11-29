@@ -35,8 +35,16 @@ public class EventService {
             System.out.println("Введите цену билета");
             double ticketPrice = scanner.nextDouble();
 
-            if(eventRepository.add(new Event(new ArrayList<Ticket>(count), dateTime, name, count, ticketPrice)))
+            Event event = new Event(
+                    new ArrayList<Ticket>(count),
+                    dateTime,
+                    name,
+                    count,
+                    ticketPrice
+            );
+            if (eventRepository.add(event)) {
                 return true;
+            }
 
         } catch (Exception e) {
             System.out.println(e.getMessage());
@@ -52,13 +60,18 @@ public class EventService {
         } catch (Exception e) {
             System.out.println(e.getMessage());
         }
-        if(events.isEmpty()) {
+        if (events.isEmpty()) {
             System.out.println("Пока не событий");
             return;
         }
-        for(var event : events) {
+        for (var event : events) {
             String template = "событие {0}\n{1}\nСостоится {2}\nСвободных мест{3}\n";
-            long soldTickets = event.tickets == null ? 0 : event.tickets.stream().filter(ticket -> !ticket.isAvailbale()).count();
+            long soldTickets = 0;
+            if (event.tickets != null) {
+                soldTickets = event.tickets.stream()
+                        .filter(ticket -> !ticket.isAvailbale())
+                        .count();
+            }
             long availableTickets = event.ticketsCount - soldTickets;
             System.out.println(MessageFormat.format(
                     template,

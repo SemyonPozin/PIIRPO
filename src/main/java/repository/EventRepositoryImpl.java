@@ -2,15 +2,16 @@ package repository;
 
 import domain.Event;
 
-import java.io.*;
+import java.io.FileInputStream;
+import java.io.FileOutputStream;
+import java.io.IOException;
+import java.io.ObjectInputStream;
+import java.io.ObjectOutputStream;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 
 public class EventRepositoryImpl implements EventRepository {
-
-    public EventRepositoryImpl() {
-    }
 
     @Override
     public List<Event> getAll() throws IOException, ClassNotFoundException {
@@ -31,7 +32,7 @@ public class EventRepositoryImpl implements EventRepository {
             return false;
         }
 
-        try(ObjectOutputStream ois = new ObjectOutputStream(
+        try (ObjectOutputStream ois = new ObjectOutputStream(
                 new FileOutputStream(Path.of("./src/main/java/Storage/events.ser").toString())
         )) {
             event.setId(events.size() + 1);

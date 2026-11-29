@@ -4,9 +4,19 @@ pipeline {
         maven 'maven'
     }
     stages {
+        stage('Checkout') {
+            steps {
+                checkout scm
+            }
+        }
         stage('Build') {
             steps {
                 bat 'mvn clean compile'
+            }
+        }
+        stage('Static Analysis') {
+            steps {
+                bat 'mvn checkstyle:check'
             }
         }
         stage('Test') {
@@ -16,7 +26,7 @@ pipeline {
         }
         stage('Package') {
             steps {
-                bat 'mvn package -DskipTests' 
+                bat 'mvn package -DskipTests'
             }
         }
     }

@@ -2,7 +2,13 @@ package service;
 
 import domain.Customer;
 
-import java.io.*;
+import java.io.EOFException;
+import java.io.FileInputStream;
+import java.io.FileNotFoundException;
+import java.io.FileOutputStream;
+import java.io.IOException;
+import java.io.ObjectInputStream;
+import java.io.ObjectOutputStream;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Scanner;
@@ -123,8 +129,9 @@ public class CustomerService {
                 .findFirst()
                 .orElse(null);
 
-        if (loggedCustomer != null)
+        if (loggedCustomer != null) {
             return loggedCustomer;
+        }
 
         System.out.println(
                 "[CustomerService] Customer not found. Creating new customer."
