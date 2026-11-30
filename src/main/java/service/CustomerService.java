@@ -129,8 +129,9 @@ public class CustomerService {
                 .findFirst()
                 .orElse(null);
 
-        if (loggedCustomer != null)
+        if (loggedCustomer != null) {
             return loggedCustomer;
+        }
 
         System.out.println(
                 "[CustomerService] Customer not found. Creating new customer."
