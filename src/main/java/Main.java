@@ -1,16 +1,30 @@
 import domain.Customer;
+import metrics.AppMetrics;
+import metrics.MetricsServer;
 import repository.EventRepositoryImpl;
 import service.CustomerService;
 import service.EventService;
 import service.TicketService;
 
+import java.io.IOException;
 import java.util.Scanner;
 
 //TIP To <b>Run</b> code, press <shortcut actionId="Run"/> or
 // click the <icon src="AllIcons.Actions.Execute"/> icon in the gutter.
 public class Main {
-    //
-    public static void main(String[] args) {
+    public static void main(String[] args) throws IOException {
+        // Порт можно поменять: -Dmetrics.port=9091 (по умолчанию 8081)
+        int port = Integer.getInteger("metrics.port", MetricsServer.DEFAULT_PORT);
+        MetricsServer metricsServer = MetricsServer.start(port, AppMetrics.REGISTRY);
+        System.out.println("Метрики: http://localhost:" + metricsServer.getPort() + "/metrics");
+        try {
+            runMenu();
+        } finally {
+            metricsServer.stop();
+        }
+    }
+
+    private static void runMenu() {
         EventService eventService = new EventService(new EventRepositoryImpl());
         TicketService ticketService = new TicketService();
 
@@ -50,7 +64,6 @@ public class Main {
                 customerService.topUp(customer);
             }
         }
-        return;
     }
 
 }
