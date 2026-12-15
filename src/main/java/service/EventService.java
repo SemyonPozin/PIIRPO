@@ -1,6 +1,9 @@
 package service;
 
+import config.ApplicationConfig;
 import domain.Event;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import domain.Ticket;
 import repository.EventRepository;
 
@@ -12,10 +15,14 @@ import java.util.List;
 import java.util.Scanner;
 
 public class EventService {
-    private final EventRepository eventRepository;
+    private static final Logger LOGGER = LoggerFactory.getLogger(EventService.class);
 
-    public EventService(EventRepository eventRepository) {
+    private final EventRepository eventRepository;
+    private final ApplicationConfig config;
+
+    public EventService(EventRepository eventRepository, ApplicationConfig config) {
         this.eventRepository = eventRepository;
+        this.config = config;
     }
 
     public boolean addEvent() {
@@ -29,28 +36,42 @@ public class EventService {
             String dateInput = scanner.nextLine();
             LocalDateTime dateTime = LocalDateTime.parse(dateInput, formatter);
 
-            System.out.println("Введите количество билетов");
+            System.out.println("Введите количество билетов (максимум " + config.getEventMaxTickets() + ")");
             int count = scanner.nextInt();
 
             System.out.println("Введите цену билета");
             double ticketPrice = scanner.nextDouble();
 
-            Event event = new Event(
-                    new ArrayList<Ticket>(count),
-                    dateTime,
-                    name,
-                    count,
-                    ticketPrice
-            );
-            if (eventRepository.add(event)) {
-                return true;
-            }
-
+            return addEvent(name, dateTime, count, ticketPrice);
         } catch (Exception e) {
             System.out.println(e.getMessage());
         }
 
         return false;
+    }
+
+    /**
+     * Создаёт мероприятие, если количество билетов укладывается в лимит event.max.tickets из конфигурации.
+     */
+    public boolean addEvent(String name, LocalDateTime dateTime, int count, double ticketPrice) {
+        if (count <= 0 || count > config.getEventMaxTickets()) {
+            LOGGER.warn(
+                    "Мероприятие не создано: билетов {}, допустимо от 1 до {} (event.max.tickets, окружение {})",
+                    count,
+                    config.getEventMaxTickets(),
+                    config.getEnvironment()
+            );
+            System.out.println("Количество билетов должно быть от 1 до " + config.getEventMaxTickets());
+            return false;
+        }
+        Event event = new Event(
+                new ArrayList<Ticket>(count),
+                dateTime,
+                name,
+                count,
+                ticketPrice
+        );
+        return eventRepository.add(event);
     }
 
     public void getEvents() {

@@ -1,5 +1,6 @@
 package service;
 
+import config.ApplicationConfig;
 import domain.Customer;
 import domain.Event;
 import domain.Ticket;
@@ -27,12 +28,14 @@ public class TicketService {
     private final Counter errors;
     private final Counter ticketsSold;
     private final Counter seatTaken;
+    private final ApplicationConfig config;
 
-    public TicketService() {
-        this(AppMetrics.REGISTRY);
+    public TicketService(ApplicationConfig config) {
+        this(config, AppMetrics.REGISTRY);
     }
 
-    public TicketService(MeterRegistry registry) {
+    public TicketService(ApplicationConfig config, MeterRegistry registry) {
+        this.config = config;
         operations = Counter.builder("application.operations")
                 .description("Все операции с билетами: покупка и возврат")
                 .register(registry);
@@ -51,12 +54,29 @@ public class TicketService {
     }
 
     public boolean buy(int eventId, Customer customer) {
+        return buy(eventId, customer, 1);
+    }
+
+    /**
+     * Покупка заказа из quantity билетов. Размер заказа ограничен order.max.tickets из конфигурации.
+     */
+    public boolean buy(int eventId, Customer customer, int quantity) {
         operations.increment();
         LOGGER.info(
-                "Запрос на покупку билета: мероприятие id={}, покупатель id={}",
+                "Запрос на покупку билетов: мероприятие id={}, покупатель id={}, количество={}",
                 eventId,
-                customer.getId()
+                customer.getId(),
+                quantity
         );
+        if (quantity <= 0 || quantity > config.getOrderMaxTickets()) {
+            LOGGER.warn(
+                    "Покупка отклонена: в заказе {} билетов, допустимо от 1 до {} (order.max.tickets, окружение {})",
+                    quantity,
+                    config.getOrderMaxTickets(),
+                    config.getEnvironment()
+            );
+            return fail();
+        }
         List<Event> events;
         try (ObjectInputStream ois = new ObjectInputStream(
                 new FileInputStream(EVENTS_FILE)
@@ -82,12 +102,10 @@ public class TicketService {
             event.setTickets(tickets);
         }
 
-        boolean hasTickets =
-                tickets
-                        .stream()
-                        .filter(e -> !e.isAvailbale())
-                        .count() < event.ticketsCount;
-        boolean hasEnoughMoney = customer.getBalance() >= event.getTicketPrice();
+        long soldTickets = tickets.stream().filter(t -> !t.isAvailbale()).count();
+        boolean hasTickets = soldTickets + quantity <= event.ticketsCount;
+        double totalPrice = event.getTicketPrice() * quantity;
+        boolean hasEnoughMoney = customer.getBalance() >= totalPrice;
         boolean alreadyHasTicket = tickets.stream()
                 .anyMatch(t -> !t.isAvailbale()
                         && t.getCustomer() != null
@@ -97,16 +115,19 @@ public class TicketService {
 
         if (!hasTickets) {
             LOGGER.warn(
-                    "Попытка покупки при отсутствии свободных мест: мероприятие id={}, покупатель id={}",
+                    "Недостаточно свободных мест: мероприятие id={}, свободно={}, запрошено={}",
                     eventId,
-                    customer.getId()
+                    event.ticketsCount - soldTickets,
+                    quantity
             );
+            seatTaken.increment();
         }
         if (!hasEnoughMoney) {
             LOGGER.warn(
-                    "Недостаточно средств для покупки билета: мероприятие id={}, покупатель id={}",
+                    "Недостаточно средств для покупки: мероприятие id={}, покупатель id={}, сумма={}",
                     eventId,
-                    customer.getId()
+                    customer.getId(),
+                    totalPrice
             );
         }
         if (alreadyHasTicket) {
@@ -116,31 +137,26 @@ public class TicketService {
                     customer.getId()
             );
         }
-        if (!hasTickets) {
-            seatTaken.increment();
-        }
         if (!hasTickets || !hasEnoughMoney || alreadyHasTicket) {
             return fail();
         }
 
-        Ticket ticket = new Ticket(
-                (int) tickets.stream().filter(t -> !t.isAvailbale()).count(),
-                customer,
-                event,
-                event.getTicketPrice()
-        );
-        ticket.setAvailbale(false);
-        tickets.add(ticket);
-        customer.setBalance(customer.getBalance() - event.getTicketPrice());
+        for (int i = 0; i < quantity; i++) {
+            Ticket ticket = new Ticket((int) soldTickets + i, customer, event, event.getTicketPrice());
+            ticket.setAvailbale(false);
+            tickets.add(ticket);
+        }
+        customer.setBalance(customer.getBalance() - totalPrice);
 
         if (saveEvents(events) && saveCustomer(customer)) {
             LOGGER.info(
-                    "Билет успешно куплен: мероприятие id={}, покупатель id={}, цена={}",
+                    "Билеты успешно куплены: мероприятие id={}, покупатель id={}, количество={}, сумма={}",
                     eventId,
                     customer.getId(),
-                    event.getTicketPrice()
+                    quantity,
+                    totalPrice
             );
-            ticketsSold.increment();
+            ticketsSold.increment(quantity);
             return succeed();
         }
         LOGGER.error(
@@ -151,10 +167,13 @@ public class TicketService {
         return fail();
     }
 
+    /**
+     * Отмена заказа: возвращает все билеты покупателя на мероприятие и деньги за них.
+     */
     public boolean returnTicket(int eventId, Customer customer) {
         operations.increment();
         LOGGER.info(
-                "Запрос на возврат билета: мероприятие id={}, покупатель id={}",
+                "Запрос на возврат билетов: мероприятие id={}, покупатель id={}",
                 eventId,
                 customer.getId()
         );
@@ -177,24 +196,14 @@ public class TicketService {
             return fail();
         }
 
-        List<Ticket> tickets = event.getTickets();
-        if (tickets == null || tickets.isEmpty()) {
-            LOGGER.warn(
-                    "Нет билета для возврата: мероприятие id={}, покупатель id={}",
-                    eventId,
-                    customer.getId()
-            );
-            return fail();
-        }
-
-        Ticket ticket = tickets.stream()
+        List<Ticket> tickets = event.getTickets() == null ? new ArrayList<>() : event.getTickets();
+        List<Ticket> customerTickets = tickets.stream()
                 .filter(t -> !t.isAvailbale()
                         && t.getCustomer() != null
                         && t.getCustomer().getId() != null
                         && t.getCustomer().getId().equals(customer.getId()))
-                .findFirst()
-                .orElse(null);
-        if (ticket == null) {
+                .toList();
+        if (customerTickets.isEmpty()) {
             LOGGER.warn(
                     "Нет билета для возврата: мероприятие id={}, покупатель id={}",
                     eventId,
@@ -203,15 +212,17 @@ public class TicketService {
             return fail();
         }
 
-        tickets.remove(ticket);
-        customer.setBalance(customer.getBalance() + ticket.getPrice());
+        double refund = customerTickets.stream().mapToDouble(Ticket::getPrice).sum();
+        tickets.removeAll(customerTickets);
+        customer.setBalance(customer.getBalance() + refund);
 
         if (saveEvents(events) && saveCustomer(customer)) {
             LOGGER.info(
-                    "Билет успешно возвращён: мероприятие id={}, покупатель id={}, сумма={}",
+                    "Билеты успешно возвращены: мероприятие id={}, покупатель id={}, количество={}, сумма={}",
                     eventId,
                     customer.getId(),
-                    ticket.getPrice()
+                    customerTickets.size(),
+                    refund
             );
             return succeed();
         }

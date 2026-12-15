@@ -1,3 +1,5 @@
+import config.ApplicationConfig;
+import config.ConfigurationException;
 import domain.Customer;
 import metrics.AppMetrics;
 import metrics.MetricsServer;
@@ -13,20 +15,34 @@ import java.util.Scanner;
 // click the <icon src="AllIcons.Actions.Execute"/> icon in the gutter.
 public class Main {
     public static void main(String[] args) throws IOException {
+        // Конфигурация: -Dapp.config=config/dev.properties или переменная окружения APP_CONFIG.
+        // Проверяется до запуска основной логики; при ошибке приложение не стартует.
+        ApplicationConfig config;
+        try {
+            config = ApplicationConfig.load();
+        } catch (ConfigurationException ex) {
+            System.err.println(ex.getMessage());
+            System.exit(1);
+            return;
+        }
+        System.out.println("Окружение: " + config.getEnvironment()
+                + ", билетов на мероприятие не больше " + config.getEventMaxTickets()
+                + ", билетов в заказе не больше " + config.getOrderMaxTickets());
+
         // Порт можно поменять: -Dmetrics.port=9091 (по умолчанию 8081)
         int port = Integer.getInteger("metrics.port", MetricsServer.DEFAULT_PORT);
         MetricsServer metricsServer = MetricsServer.start(port, AppMetrics.REGISTRY);
         System.out.println("Метрики: http://localhost:" + metricsServer.getPort() + "/metrics");
         try {
-            runMenu();
+            runMenu(config);
         } finally {
             metricsServer.stop();
         }
     }
 
-    private static void runMenu() {
-        EventService eventService = new EventService(new EventRepositoryImpl());
-        TicketService ticketService = new TicketService();
+    private static void runMenu(ApplicationConfig config) {
+        EventService eventService = new EventService(new EventRepositoryImpl(), config);
+        TicketService ticketService = new TicketService(config);
 
         Scanner scanner = new Scanner(System.in);
         System.out.println("Добро пожаловать");
@@ -49,7 +65,13 @@ public class Main {
             } else if (option == 2) {
                 System.out.println("Введите нзвание мероприятия");
                 int eventId = scanner.nextInt();
-                ticketService.buy(eventId, customer);
+                System.out.println("Сколько билетов купить (максимум " + config.getOrderMaxTickets() + ")");
+                int quantity = scanner.nextInt();
+                if (ticketService.buy(eventId, customer, quantity)) {
+                    System.out.println("Билеты куплены");
+                } else {
+                    System.out.println("Покупка не выполнена, подробности в логе");
+                }
             } else if (option == 3) {
                 System.out.println("Введите нзвание мероприятия");
                 int eventId = scanner.nextInt();

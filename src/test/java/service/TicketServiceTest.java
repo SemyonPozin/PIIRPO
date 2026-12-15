@@ -1,5 +1,6 @@
 package service;
 
+import config.ApplicationConfig;
 import domain.Customer;
 import domain.Event;
 import org.junit.jupiter.api.AfterAll;
@@ -12,6 +13,7 @@ import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.ObjectInputStream;
 import java.io.ObjectOutputStream;
+import java.nio.file.Path;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
@@ -23,6 +25,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 @TestMethodOrder(MethodOrderer.OrderAnnotation.class)
 public class TicketServiceTest {
+    private static final ApplicationConfig CONFIG = ApplicationConfig.fromFile(Path.of("config/test.properties"));
     private static final String EVENTS_FILE = "./src/main/java/Storage/events.ser";
     private static final String CUSTOMERS_FILE = "./src/main/java/Storage/customers.ser";
     private static Integer createdEventId;
@@ -47,13 +50,13 @@ public class TicketServiceTest {
         int customerId = nextCustomerId();
         firstCustomer = new Customer(customerId, "buy-test-" + customerId, 100);
 
-        assertTrue(new TicketService().buy(eventId, firstCustomer));
+        assertTrue(new TicketService(CONFIG).buy(eventId, firstCustomer));
     }
 
     @Test
     @Order(2)
     void userCannotBuyTicketForSameEvent() {
-        assertFalse(new TicketService().buy(createdEventId, firstCustomer));
+        assertFalse(new TicketService(CONFIG).buy(createdEventId, firstCustomer));
     }
 
     @Test
@@ -62,7 +65,7 @@ public class TicketServiceTest {
         int customerId = nextCustomerId();
         Customer second = new Customer(customerId, "buy-test-" + customerId, 100);
         Customer third = new Customer(customerId + 1, "buy-test-" + (customerId + 1), 100);
-        TicketService ticketService = new TicketService();
+        TicketService ticketService = new TicketService(CONFIG);
 
         // assertTrue(
         ticketService.buy(createdEventId, second);
@@ -72,7 +75,7 @@ public class TicketServiceTest {
     @Test
     @Order(4)
     void userCanReturnTicket() {
-        assertTrue(new TicketService().returnTicket(createdEventId, firstCustomer));
+        assertTrue(new TicketService(CONFIG).returnTicket(createdEventId, firstCustomer));
         assertEquals(100, firstCustomer.getBalance());
     }
 
