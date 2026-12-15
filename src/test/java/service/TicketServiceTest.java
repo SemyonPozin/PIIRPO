@@ -25,7 +25,10 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 @TestMethodOrder(MethodOrderer.OrderAnnotation.class)
 public class TicketServiceTest {
-    private static final ApplicationConfig CONFIG = ApplicationConfig.fromFile(Path.of("config/test.properties"));
+    // Фиктивный ключ только для теста: настоящий секрет тестам не нужен.
+    private static final String CANCEL_KEY = "unit-test-cancel-key";
+    private static final ApplicationConfig CONFIG =
+            ApplicationConfig.fromFile(Path.of("config/test.properties")).withOrderCancelKey(CANCEL_KEY);
     private static final String EVENTS_FILE = "./src/main/java/Storage/events.ser";
     private static final String CUSTOMERS_FILE = "./src/main/java/Storage/customers.ser";
     private static Integer createdEventId;
@@ -75,7 +78,7 @@ public class TicketServiceTest {
     @Test
     @Order(4)
     void userCanReturnTicket() {
-        assertTrue(new TicketService(CONFIG).returnTicket(createdEventId, firstCustomer));
+        assertTrue(new TicketService(CONFIG).returnTicket(createdEventId, firstCustomer, CANCEL_KEY));
         assertEquals(100, firstCustomer.getBalance());
     }
 

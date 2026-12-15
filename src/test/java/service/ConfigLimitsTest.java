@@ -85,6 +85,24 @@ public class ConfigLimitsTest {
         assertEquals(1.0, registry.get("tickets.seat.taken").counter().count());
     }
 
+    @Test
+    void orderCancellationRequiresValidKey() throws Exception {
+        createdEventId = createEvent(10);
+        ApplicationConfig withKey = TEST.withOrderCancelKey("unit-test-cancel-key");
+        Customer customer = new Customer(-104, "config-cancel", 1000);
+        assertTrue(new TicketService(withKey, new SimpleMeterRegistry()).buy(createdEventId, customer, 2));
+
+        assertFalse(new TicketService(TEST, new SimpleMeterRegistry())
+                .returnTicket(createdEventId, customer, "unit-test-cancel-key"), "ключ не настроен");
+        assertFalse(new TicketService(withKey, new SimpleMeterRegistry())
+                .returnTicket(createdEventId, customer, "wrong-key"), "неверный ключ");
+        assertEquals(980, customer.getBalance());
+
+        assertTrue(new TicketService(withKey, new SimpleMeterRegistry())
+                .returnTicket(createdEventId, customer, "unit-test-cancel-key"));
+        assertEquals(1000, customer.getBalance());
+    }
+
     @AfterEach
     void deleteCreatedEvent() throws Exception {
         if (createdEventId == null) {

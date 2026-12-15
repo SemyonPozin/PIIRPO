@@ -1,5 +1,7 @@
 target/
 logs/
+# Локальные секреты (ключ отмены заказа). Обычные config/dev.properties и config/test.properties остаются в Git.
+config/secrets.local.properties
 !.mvn/wrapper/maven-wrapper.jar
 !**/src/main/**/target/
 !**/src/test/**/target/

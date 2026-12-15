@@ -169,14 +169,25 @@ public class TicketService {
 
     /**
      * Отмена заказа: возвращает все билеты покупателя на мероприятие и деньги за них.
+     * Требует ключ доступа (секрет order.cancel.key, вариант 9).
      */
-    public boolean returnTicket(int eventId, Customer customer) {
+    public boolean returnTicket(int eventId, Customer customer, String cancelKey) {
         operations.increment();
         LOGGER.info(
                 "Запрос на возврат билетов: мероприятие id={}, покупатель id={}",
                 eventId,
                 customer.getId()
         );
+        if (!config.hasOrderCancelKey()) {
+            LOGGER.warn("Отмена заказа недоступна: ключ доступа не настроен в окружении {}", config.getEnvironment());
+            return fail();
+        }
+        if (!config.isValidOrderCancelKey(cancelKey)) {
+            // Введённое значение в лог не пишется.
+            LOGGER.warn("Отмена заказа отклонена: неверный ключ доступа, мероприятие id={}, покупатель id={}",
+                    eventId, customer.getId());
+            return fail();
+        }
         List<Event> events;
         try (ObjectInputStream ois = new ObjectInputStream(
                 new FileInputStream(EVENTS_FILE)

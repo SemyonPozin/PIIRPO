@@ -1,11 +1,15 @@
 package config;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Properties;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -120,6 +124,46 @@ public class ApplicationConfigTest {
                 () -> ApplicationConfig.fromProperties(properties));
 
         assertTrue(ex.getMessage().contains("неподдерживаемое окружение"), ex.getMessage());
+    }
+
+    @Test
+    void cancelKeyFromEnvironmentVariableHasPriorityOverLocalFile(@TempDir Path dir) throws Exception {
+        Path secrets = dir.resolve("secrets.local.properties");
+        Files.writeString(secrets, "order.cancel.key=from-file");
+
+        assertEquals("from-env", ApplicationConfig.resolveOrderCancelKey("from-env", secrets));
+        assertEquals("from-file", ApplicationConfig.resolveOrderCancelKey(null, secrets));
+    }
+
+    @Test
+    void missingCancelKeyIsNotReplacedWithDefault(@TempDir Path dir) {
+        assertNull(ApplicationConfig.resolveOrderCancelKey(" ", dir.resolve("absent.properties")));
+
+        ApplicationConfig config = ApplicationConfig.fromProperties(validProperties()).withOrderCancelKey(null);
+        assertFalse(config.hasOrderCancelKey());
+        assertFalse(config.isValidOrderCancelKey(""));
+    }
+
+    @Test
+    void cancelKeyIsCheckedWithoutExposingIt() {
+        ApplicationConfig config = ApplicationConfig.fromProperties(validProperties()).withOrderCancelKey("k-123");
+
+        assertTrue(config.hasOrderCancelKey());
+        assertTrue(config.isValidOrderCancelKey("k-123"));
+        assertFalse(config.isValidOrderCancelKey("wrong"));
+        assertFalse(config.isValidOrderCancelKey(null));
+    }
+
+    @Test
+    void secretInSharedConfigIsRejected() {
+        Properties properties = validProperties();
+        properties.setProperty(ApplicationConfig.ORDER_CANCEL_KEY, "leaked");
+
+        ConfigurationException ex = assertThrows(ConfigurationException.class,
+                () -> ApplicationConfig.fromProperties(properties));
+
+        assertTrue(ex.getMessage().contains("нельзя хранить"), ex.getMessage());
+        assertFalse(ex.getMessage().contains("leaked"), "значение секрета не должно попадать в сообщение");
     }
 
     private static Properties validProperties() {

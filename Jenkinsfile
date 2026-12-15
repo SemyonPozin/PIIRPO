@@ -59,9 +59,14 @@ pipeline {
         }
         stage('Config Check') {
             steps {
-                // Собранный JAR загружает конфигурацию из APP_CONFIG и проверяет её.
-                // При ошибке конфигурации java завершается с кодом 1 и Pipeline падает.
-                bat 'java -cp "target\\laba2-1.0-SNAPSHOT.jar;target\\dependency\\*" config.ConfigCheck'
+                // Секрет (фиктивный ключ отмены заказа) берётся из Jenkins Credentials типа "Secret text"
+                // с ID order-cancel-key и доступен как переменная APP_CANCEL_KEY только внутри этого блока.
+                // Команда в одинарных кавычках: Groovy не подставляет секрет в строку, его читает сам процесс java.
+                withCredentials([string(credentialsId: 'order-cancel-key', variable: 'APP_CANCEL_KEY')]) {
+                    // Собранный JAR загружает конфигурацию из APP_CONFIG и ключ из APP_CANCEL_KEY и проверяет их.
+                    // При ошибке java завершается с кодом 1 и Pipeline падает.
+                    bat 'java -cp "target\\laba2-1.0-SNAPSHOT.jar;target\\dependency\\*" config.ConfigCheck --require-cancel-key'
+                }
             }
         }
     }

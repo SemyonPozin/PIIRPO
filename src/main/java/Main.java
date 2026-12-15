@@ -27,7 +27,8 @@ public class Main {
         }
         System.out.println("Окружение: " + config.getEnvironment()
                 + ", билетов на мероприятие не больше " + config.getEventMaxTickets()
-                + ", билетов в заказе не больше " + config.getOrderMaxTickets());
+                + ", билетов в заказе не больше " + config.getOrderMaxTickets()
+                + ", отмена заказов " + (config.hasOrderCancelKey() ? "доступна" : "недоступна (ключ не задан)"));
 
         // Порт можно поменять: -Dmetrics.port=9091 (по умолчанию 8081)
         int port = Integer.getInteger("metrics.port", MetricsServer.DEFAULT_PORT);
@@ -75,7 +76,13 @@ public class Main {
             } else if (option == 3) {
                 System.out.println("Введите нзвание мероприятия");
                 int eventId = scanner.nextInt();
-                ticketService.returnTicket(eventId, customer);
+                System.out.println("Введите ключ доступа к отмене заказа");
+                String cancelKey = scanner.next();
+                if (ticketService.returnTicket(eventId, customer, cancelKey)) {
+                    System.out.println("Заказ отменён, деньги возвращены");
+                } else {
+                    System.out.println("Отмена не выполнена, подробности в логе");
+                }
             } else if (option == 4) {
                 if (eventService.addEvent()) {
                     System.out.println("Успешно добавлено");

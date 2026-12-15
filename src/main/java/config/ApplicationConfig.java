@@ -8,6 +8,7 @@ import java.io.Reader;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.security.MessageDigest;
 import java.util.List;
 import java.util.Properties;
 import java.util.Set;
@@ -33,6 +34,12 @@ public final class ApplicationConfig {
     public static final String EVENT_MAX_TICKETS_KEY = "event.max.tickets";
     public static final String ORDER_MAX_TICKETS_KEY = "order.max.tickets";
 
+    /** Секрет: ключ доступа к отмене заказа. Передаётся только переменной окружения или локальным файлом. */
+    public static final String ORDER_CANCEL_KEY_ENV_VARIABLE = "APP_CANCEL_KEY";
+    public static final String ORDER_CANCEL_KEY = "order.cancel.key";
+    /** Локальный файл с секретами: в .gitignore, в Git не попадает. */
+    public static final Path LOCAL_SECRETS_FILE = Path.of("config", "secrets.local.properties");
+
     private static final Set<String> SUPPORTED_ENVIRONMENTS = Set.of("dev", "test");
     private static final List<String> REQUIRED_KEYS =
             List.of(ENVIRONMENT_KEY, EVENT_MAX_TICKETS_KEY, ORDER_MAX_TICKETS_KEY);
@@ -41,18 +48,54 @@ public final class ApplicationConfig {
     private final String environment;
     private final int eventMaxTickets;
     private final int orderMaxTickets;
+    // Значение секрета не логируется и не отдаётся наружу геттером: его можно только сравнить.
+    private final String orderCancelKey;
 
-    private ApplicationConfig(String environment, int eventMaxTickets, int orderMaxTickets) {
+    private ApplicationConfig(String environment, int eventMaxTickets, int orderMaxTickets, String orderCancelKey) {
         this.environment = environment;
         this.eventMaxTickets = eventMaxTickets;
         this.orderMaxTickets = orderMaxTickets;
+        this.orderCancelKey = orderCancelKey;
     }
 
     /**
-     * Загружает конфигурацию по пути из -Dapp.config или, если оно не задано, из APP_CONFIG.
+     * Загружает конфигурацию по пути из -Dapp.config или, если оно не задано, из APP_CONFIG,
+     * и ключ отмены заказа из APP_CANCEL_KEY или config/secrets.local.properties.
      */
     public static ApplicationConfig load() {
-        return load(System.getProperty(CONFIG_PROPERTY), System.getenv(CONFIG_ENV_VARIABLE));
+        ApplicationConfig config = load(System.getProperty(CONFIG_PROPERTY), System.getenv(CONFIG_ENV_VARIABLE));
+        return config.withOrderCancelKey(
+                resolveOrderCancelKey(System.getenv(ORDER_CANCEL_KEY_ENV_VARIABLE), LOCAL_SECRETS_FILE)
+        );
+    }
+
+    /**
+     * Ищет ключ отмены заказа: сначала переменная окружения (так его передаёт Jenkins Credentials),
+     * затем локальный файл секретов. Если ключа нет, возвращает null: отмена заказов будет недоступна,
+     * фиктивное значение не подставляется.
+     */
+    static String resolveOrderCancelKey(String envValue, Path localSecretsFile) {
+        if (!isBlank(envValue)) {
+            LOGGER.info("Ключ отмены заказа: задан (источник: переменная окружения {})",
+                    ORDER_CANCEL_KEY_ENV_VARIABLE);
+            return envValue.trim();
+        }
+        if (Files.isRegularFile(localSecretsFile)) {
+            Properties secrets = new Properties();
+            try (Reader reader = Files.newBufferedReader(localSecretsFile, StandardCharsets.UTF_8)) {
+                secrets.load(reader);
+            } catch (IOException ex) {
+                throw reject("не удалось прочитать файл секретов " + localSecretsFile.toAbsolutePath());
+            }
+            String value = secrets.getProperty(ORDER_CANCEL_KEY);
+            if (!isBlank(value)) {
+                LOGGER.info("Ключ отмены заказа: задан (источник: локальный файл {})", localSecretsFile);
+                return value.trim();
+            }
+        }
+        LOGGER.warn("Ключ отмены заказа не задан ({} или {}): отмена заказов недоступна",
+                ORDER_CANCEL_KEY_ENV_VARIABLE, localSecretsFile);
+        return null;
     }
 
     static ApplicationConfig load(String propertyPath, String envPath) {
@@ -108,6 +151,10 @@ public final class ApplicationConfig {
         if (!missing.isEmpty()) {
             throw reject("отсутствуют обязательные параметры: " + String.join(", ", missing));
         }
+        if (properties.containsKey(ORDER_CANCEL_KEY)) {
+            throw reject("секрет " + ORDER_CANCEL_KEY + " нельзя хранить в общем файле конфигурации: "
+                    + "передайте его через " + ORDER_CANCEL_KEY_ENV_VARIABLE + " или " + LOCAL_SECRETS_FILE);
+        }
 
         String environment = properties.getProperty(ENVIRONMENT_KEY).trim();
         if (!SUPPORTED_ENVIRONMENTS.contains(environment)) {
@@ -122,7 +169,33 @@ public final class ApplicationConfig {
             throw reject(ORDER_MAX_TICKETS_KEY + "=" + orderMaxTickets + " не может быть больше "
                     + EVENT_MAX_TICKETS_KEY + "=" + eventMaxTickets);
         }
-        return new ApplicationConfig(environment, eventMaxTickets, orderMaxTickets);
+        return new ApplicationConfig(environment, eventMaxTickets, orderMaxTickets, null);
+    }
+
+    /**
+     * Копия конфигурации с ключом отмены заказа (null или пустая строка - ключа нет).
+     */
+    public ApplicationConfig withOrderCancelKey(String key) {
+        return new ApplicationConfig(environment, eventMaxTickets, orderMaxTickets, isBlank(key) ? null : key);
+    }
+
+    /** Задан ли ключ отмены заказа. Само значение наружу не отдаётся. */
+    public boolean hasOrderCancelKey() {
+        return orderCancelKey != null;
+    }
+
+    /**
+     * Сравнивает введённый ключ с настроенным. Сравнение за постоянное время, чтобы не подсказывать
+     * по времени ответа, сколько символов совпало.
+     */
+    public boolean isValidOrderCancelKey(String providedKey) {
+        if (orderCancelKey == null || providedKey == null) {
+            return false;
+        }
+        return MessageDigest.isEqual(
+                orderCancelKey.getBytes(StandardCharsets.UTF_8),
+                providedKey.trim().getBytes(StandardCharsets.UTF_8)
+        );
     }
 
     private static int readPositiveInt(Properties properties, String key) {
