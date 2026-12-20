@@ -1,5 +1,6 @@
 import config.ApplicationConfig;
 import config.ConfigurationException;
+import demo.DemoScenario;
 import domain.Customer;
 import metrics.AppMetrics;
 import metrics.MetricsServer;
@@ -8,7 +9,12 @@ import service.CustomerService;
 import service.EventService;
 import service.TicketService;
 
+import java.io.FileDescriptor;
+import java.io.FileOutputStream;
 import java.io.IOException;
+import java.io.PrintStream;
+import java.nio.charset.StandardCharsets;
+import java.util.Arrays;
 import java.util.Scanner;
 
 //TIP To <b>Run</b> code, press <shortcut actionId="Run"/> or
@@ -21,8 +27,14 @@ public class Main {
         try {
             config = ApplicationConfig.load();
         } catch (ConfigurationException ex) {
-            System.err.println(ex.getMessage());
+            new PrintStream(new FileOutputStream(FileDescriptor.err), true, StandardCharsets.UTF_8)
+                    .println(ex.getMessage());
             System.exit(1);
+            return;
+        }
+        // Режим smoke-теста для Jenkins (ЛР №8): сценарий без меню, код завершения = результат проверки.
+        if (Arrays.asList(args).contains("--demo")) {
+            System.exit(new DemoScenario(config).run());
             return;
         }
         System.out.println("Окружение: " + config.getEnvironment()

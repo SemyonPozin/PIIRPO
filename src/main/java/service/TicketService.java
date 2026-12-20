@@ -9,6 +9,7 @@ import io.micrometer.core.instrument.MeterRegistry;
 import metrics.AppMetrics;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import repository.StoragePaths;
 
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
@@ -20,8 +21,6 @@ import java.util.List;
 
 public class TicketService {
     private static final Logger LOGGER = LoggerFactory.getLogger(TicketService.class);
-    private static final String EVENTS_FILE = "./src/main/java/Storage/events.ser";
-    private static final String CUSTOMERS_FILE = "./src/main/java/Storage/customers.ser";
 
     private final Counter operations;
     private final Counter successes;
@@ -79,7 +78,7 @@ public class TicketService {
         }
         List<Event> events;
         try (ObjectInputStream ois = new ObjectInputStream(
-                new FileInputStream(EVENTS_FILE)
+                new FileInputStream(StoragePaths.eventsFile())
         )) {
             events = (List<Event>) ois.readObject();
         } catch (Exception ex) {
@@ -190,7 +189,7 @@ public class TicketService {
         }
         List<Event> events;
         try (ObjectInputStream ois = new ObjectInputStream(
-                new FileInputStream(EVENTS_FILE)
+                new FileInputStream(StoragePaths.eventsFile())
         )) {
             events = (List<Event>) ois.readObject();
         } catch (Exception ex) {
@@ -257,7 +256,7 @@ public class TicketService {
 
     private boolean saveEvents(List<Event> events) {
         try (ObjectOutputStream oos = new ObjectOutputStream(
-                new FileOutputStream(EVENTS_FILE)
+                new FileOutputStream(StoragePaths.eventsFile())
         )) {
             oos.writeObject(events);
             return true;
@@ -270,7 +269,7 @@ public class TicketService {
     private boolean saveCustomer(Customer customer) {
         List<Customer> customers;
         try (ObjectInputStream ois = new ObjectInputStream(
-                new FileInputStream(CUSTOMERS_FILE)
+                new FileInputStream(StoragePaths.customersFile())
         )) {
             customers = (List<Customer>) ois.readObject();
         } catch (Exception ex) {
@@ -291,7 +290,7 @@ public class TicketService {
         }
 
         try (ObjectOutputStream oos = new ObjectOutputStream(
-                new FileOutputStream(CUSTOMERS_FILE)
+                new FileOutputStream(StoragePaths.customersFile())
         )) {
             oos.writeObject(customers);
             return true;

@@ -13,7 +13,7 @@ public class TicketRepositoryImpl implements TicketRepository {
     @Override
     public List<Ticket> getAll(int eventId) {
         try (ObjectInputStream ois = new ObjectInputStream(
-                new FileInputStream("./src/main/java/Storage/events.ser")
+                new FileInputStream(StoragePaths.eventsFile())
         )) {
             List<Event> events = (List<Event>) ois.readObject();
             for (Event event : events) {

@@ -7,7 +7,6 @@ import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.ObjectInputStream;
 import java.io.ObjectOutputStream;
-import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -16,7 +15,7 @@ public class EventRepositoryImpl implements EventRepository {
     @Override
     public List<Event> getAll() throws IOException, ClassNotFoundException {
         try (ObjectInputStream ois = new ObjectInputStream(
-                new FileInputStream("./src/main/java/Storage/events.ser")
+                new FileInputStream(StoragePaths.eventsFile())
         )) {
             return (List<Event>) ois.readObject();
         }
@@ -33,7 +32,7 @@ public class EventRepositoryImpl implements EventRepository {
         }
 
         try (ObjectOutputStream ois = new ObjectOutputStream(
-                new FileOutputStream(Path.of("./src/main/java/Storage/events.ser").toString())
+                new FileOutputStream(StoragePaths.eventsFile())
         )) {
             event.setId(events.size() + 1);
             events.add(event);

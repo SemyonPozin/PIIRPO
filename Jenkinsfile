@@ -1,10 +1,29 @@
+// Restores the previous version after a failed Deploy or Run and Verify and fails the build.
+def rollbackAndFail(String reason) {
+    def rc = bat(script: 'deploy\\rollback.cmd', returnStatus: true)
+    if (rc == 3) {
+        error("${reason}. The deployment directory was not changed.")
+    }
+    if (rc == 4) {
+        error("${reason}. Rollback impossible: this was the first deployment, there is no previous version.")
+    }
+    if (rc != 0) {
+        error("${reason}. Rollback FAILED, check ${env.DEPLOY_DIR} manually.")
+    }
+    echo 'Checking the restored version...'
+    def restored = 1
+    withCredentials([string(credentialsId: 'order-cancel-key', variable: 'APP_CANCEL_KEY')]) {
+        restored = bat(script: 'deploy\\verify.cmd', returnStatus: true)
+    }
+    error("${reason}. Previous version restored; restored version check: ${restored == 0 ? 'PASSED' : 'FAILED'}.")
+}
+
 pipeline {
     agent any
     tools {
         maven 'maven'
     }
     parameters {
-        // Список допустимых окружений. Jenkins показывает его выпадающим списком в "Build with Parameters".
         choice(
             name: 'APP_ENV',
             choices: ['dev', 'test'],
@@ -12,8 +31,8 @@ pipeline {
         )
     }
     environment {
-        // Путь к выбранной конфигурации. ApplicationConfig читает переменную окружения APP_CONFIG.
         APP_CONFIG = "config/${params.APP_ENV}.properties"
+        DEPLOY_DIR = 'C:\\JenkinsDeploy\\laba2'
     }
     stages {
         stage('Checkout') {
@@ -53,19 +72,31 @@ pipeline {
         }
         stage('Package') {
             steps {
-                // Библиотеки копируются в target\dependency, чтобы собранный JAR можно было запустить.
-                bat 'mvn package -DskipTests dependency:copy-dependencies'
+                // Executable fat JAR target\application.jar; the commit is written into its manifest.
+                bat "mvn package -DskipTests -Dbuild.commit=${env.GIT_COMMIT ?: 'unknown'}"
             }
         }
-        stage('Config Check') {
+        stage('Deploy') {
             steps {
-                // Секрет (фиктивный ключ отмены заказа) берётся из Jenkins Credentials типа "Secret text"
-                // с ID order-cancel-key и доступен как переменная APP_CANCEL_KEY только внутри этого блока.
-                // Команда в одинарных кавычках: Groovy не подставляет секрет в строку, его читает сам процесс java.
-                withCredentials([string(credentialsId: 'order-cancel-key', variable: 'APP_CANCEL_KEY')]) {
-                    // Собранный JAR загружает конфигурацию из APP_CONFIG и ключ из APP_CANCEL_KEY и проверяет их.
-                    // При ошибке java завершается с кодом 1 и Pipeline падает.
-                    bat 'java -cp "target\\laba2-1.0-SNAPSHOT.jar;target\\dependency\\*" config.ConfigCheck --require-cancel-key'
+                script {
+                    try {
+                        bat 'deploy\\deploy.cmd'
+                    } catch (err) {
+                        rollbackAndFail('Deploy failed')
+                    }
+                }
+            }
+        }
+        stage('Run and Verify') {
+            steps {
+                script {
+                    try {
+                        withCredentials([string(credentialsId: 'order-cancel-key', variable: 'APP_CANCEL_KEY')]) {
+                            bat 'deploy\\verify.cmd'
+                        }
+                    } catch (err) {
+                        rollbackAndFail("Run and Verify failed for environment ${params.APP_ENV}")
+                    }
                 }
             }
         }

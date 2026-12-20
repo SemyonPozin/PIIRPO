@@ -1,6 +1,7 @@
 package service;
 
 import domain.Customer;
+import repository.StoragePaths;
 
 import java.io.EOFException;
 import java.io.FileInputStream;
@@ -15,13 +16,12 @@ import java.util.Scanner;
 
 public class CustomerService {
 
-    private static final String CUSTOMERS_FILE = "./src/main/java/Storage/customers.ser";
 
     private List<Customer> getCustomers() {
-        System.out.println("[CustomerService] Reading customers from: " + CUSTOMERS_FILE);
+        System.out.println("[CustomerService] Reading customers from: " + StoragePaths.customersFile());
 
         try (ObjectInputStream ois = new ObjectInputStream(
-                new FileInputStream(CUSTOMERS_FILE)
+                new FileInputStream(StoragePaths.customersFile())
         )) {
             List<Customer> customers = (List<Customer>) ois.readObject();
 
@@ -63,7 +63,7 @@ public class CustomerService {
 
     private boolean saveCustomers(List<Customer> customers) {
         try (ObjectOutputStream oos = new ObjectOutputStream(
-                new FileOutputStream(CUSTOMERS_FILE)
+                new FileOutputStream(StoragePaths.customersFile())
         )) {
             oos.writeObject(customers);
 
