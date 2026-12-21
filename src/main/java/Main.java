@@ -1,12 +1,14 @@
 import config.ApplicationConfig;
 import config.ConfigurationException;
 import demo.DemoScenario;
+import demo.ReliabilityScenario;
 import domain.Customer;
 import metrics.AppMetrics;
 import metrics.MetricsServer;
 import repository.EventRepositoryImpl;
 import service.CustomerService;
 import service.EventService;
+import service.OperationResult;
 import service.TicketService;
 
 import java.io.FileDescriptor;
@@ -15,6 +17,7 @@ import java.io.IOException;
 import java.io.PrintStream;
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
+import java.util.InputMismatchException;
 import java.util.Scanner;
 
 //TIP To <b>Run</b> code, press <shortcut actionId="Run"/> or
@@ -35,6 +38,15 @@ public class Main {
         // Режим smoke-теста для Jenkins (ЛР №8): сценарий без меню, код завершения = результат проверки.
         if (Arrays.asList(args).contains("--demo")) {
             System.exit(new DemoScenario(config).run());
+            return;
+        }
+        // Моделирование сбоев с живым /metrics для Prometheus и Grafana (ЛР №9).
+        if (Arrays.asList(args).contains("--simulate")) {
+            try {
+                System.exit(new ReliabilityScenario(config).run());
+            } catch (InterruptedException ex) {
+                Thread.currentThread().interrupt();
+            }
             return;
         }
         System.out.println("Окружение: " + config.getEnvironment()
@@ -72,37 +84,42 @@ public class Main {
             System.out.println("4 чтобы добавить мероприятие");
             System.out.println("5 чтобы пополнить баланс");
             System.out.println("0 чтобы выйти");
-            option = scanner.nextInt();
-            if (option == 1) {
-                eventService.getEvents();
-            } else if (option == 2) {
-                System.out.println("Введите нзвание мероприятия");
-                int eventId = scanner.nextInt();
-                System.out.println("Сколько билетов купить (максимум " + config.getOrderMaxTickets() + ")");
-                int quantity = scanner.nextInt();
-                if (ticketService.buy(eventId, customer, quantity)) {
-                    System.out.println("Билеты куплены");
-                } else {
-                    System.out.println("Покупка не выполнена, подробности в логе");
+            try {
+                option = scanner.nextInt();
+                if (option == 1) {
+                    eventService.getEvents();
+                } else if (option == 2) {
+                    System.out.println("Введите нзвание мероприятия");
+                    int eventId = scanner.nextInt();
+                    System.out.println("Сколько билетов купить (максимум " + config.getOrderMaxTickets() + ")");
+                    int quantity = scanner.nextInt();
+                    OperationResult result = ticketService.purchase(eventId, customer, quantity);
+                    System.out.println(result.isSuccess()
+                            ? "Билеты куплены"
+                            : "Покупка отклонена: " + result.getMessage());
+                } else if (option == 3) {
+                    System.out.println("Введите нзвание мероприятия");
+                    int eventId = scanner.nextInt();
+                    System.out.println("Введите ключ доступа к отмене заказа");
+                    String cancelKey = scanner.next();
+                    OperationResult result = ticketService.cancelOrder(eventId, customer, cancelKey);
+                    System.out.println(result.isSuccess()
+                            ? "Заказ отменён, деньги возвращены"
+                            : "Отмена отклонена: " + result.getMessage());
+                } else if (option == 4) {
+                    if (eventService.addEvent()) {
+                        System.out.println("Успешно добавлено");
+                    } else {
+                        System.out.println("Ошибка добавления");
+                    }
+                } else if (option == 5) {
+                    customerService.topUp(customer);
                 }
-            } else if (option == 3) {
-                System.out.println("Введите нзвание мероприятия");
-                int eventId = scanner.nextInt();
-                System.out.println("Введите ключ доступа к отмене заказа");
-                String cancelKey = scanner.next();
-                if (ticketService.returnTicket(eventId, customer, cancelKey)) {
-                    System.out.println("Заказ отменён, деньги возвращены");
-                } else {
-                    System.out.println("Отмена не выполнена, подробности в логе");
-                }
-            } else if (option == 4) {
-                if (eventService.addEvent()) {
-                    System.out.println("Успешно добавлено");
-                } else {
-                    System.out.println("Ошибка добавления");
-                }
-            } else if (option == 5) {
-                customerService.topUp(customer);
+            } catch (InputMismatchException ex) {
+                // Ввод не числом не должен ронять приложение: сообщаем и продолжаем работу.
+                System.out.println("Нужно ввести число, попробуйте ещё раз");
+                scanner.nextLine();
+                option = -1;
             }
         }
     }

@@ -1,4 +1,3 @@
-// Restores the previous version after a failed Deploy or Run and Verify and fails the build.
 def rollbackAndFail(String reason) {
     def rc = bat(script: 'deploy\\rollback.cmd', returnStatus: true)
     if (rc == 3) {
@@ -70,9 +69,14 @@ pipeline {
                 bat 'mvn test'
             }
         }
+        stage('Reliability Testing') {
+            steps {
+                echo 'Running reliability tests: negative inputs, boundary values, failure simulation...'
+                bat 'mvn test -Preliability'
+            }
+        }
         stage('Package') {
             steps {
-                // Executable fat JAR target\application.jar; the commit is written into its manifest.
                 bat "mvn package -DskipTests -Dbuild.commit=${env.GIT_COMMIT ?: 'unknown'}"
             }
         }

@@ -1,6 +1,8 @@
 package repository;
 
 import domain.Event;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
@@ -11,6 +13,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 public class EventRepositoryImpl implements EventRepository {
+    private static final Logger LOGGER = LoggerFactory.getLogger(EventRepositoryImpl.class);
 
     @Override
     public List<Event> getAll() throws IOException, ClassNotFoundException {
@@ -23,11 +26,11 @@ public class EventRepositoryImpl implements EventRepository {
 
     @Override
     public boolean add(Event event) {
-        ArrayList<Event> events = new ArrayList<>();
+        List<Event> events;
         try {
-            events = (ArrayList<Event>) this.getAll();
-        } catch (Exception e) {
-            System.out.println("Error: " + e.getMessage());
+            events = new ArrayList<>(this.getAll());
+        } catch (IOException | ClassNotFoundException e) {
+            LOGGER.error("Не удалось прочитать мероприятия из {}", StoragePaths.eventsFile(), e);
             return false;
         }
 
@@ -39,10 +42,7 @@ public class EventRepositoryImpl implements EventRepository {
             ois.writeObject(events);
             return true;
         } catch (IOException e) {
-            System.out.println("Error: " + e.getMessage() + " " + e.getClass());
-            return false;
-        } catch (Exception e) {
-            System.out.println("Error: " + e.getMessage());
+            LOGGER.error("Не удалось сохранить мероприятие в {}", StoragePaths.eventsFile(), e);
             return false;
         }
     }

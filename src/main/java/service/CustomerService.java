@@ -1,6 +1,8 @@
 package service;
 
 import domain.Customer;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import repository.StoragePaths;
 
 import java.io.EOFException;
@@ -11,10 +13,12 @@ import java.io.IOException;
 import java.io.ObjectInputStream;
 import java.io.ObjectOutputStream;
 import java.util.ArrayList;
+import java.util.InputMismatchException;
 import java.util.List;
 import java.util.Scanner;
 
 public class CustomerService {
+    private static final Logger LOGGER = LoggerFactory.getLogger(CustomerService.class);
 
 
     private List<Customer> getCustomers() {
@@ -46,17 +50,11 @@ public class CustomerService {
             return new ArrayList<>();
 
         } catch (ClassNotFoundException ex) {
-            System.err.println(
-                    "[CustomerService] Customer class was not found while deserializing."
-            );
-            ex.printStackTrace();
+            LOGGER.error("Не удалось прочитать покупателей: несовместимый формат файла", ex);
             return new ArrayList<>();
 
         } catch (IOException ex) {
-            System.err.println(
-                    "[CustomerService] Failed to read customers file."
-            );
-            ex.printStackTrace();
+            LOGGER.error("Не удалось прочитать файл покупателей {}", StoragePaths.customersFile(), ex);
             return new ArrayList<>();
         }
     }
@@ -73,10 +71,7 @@ public class CustomerService {
             return true;
 
         } catch (IOException ex) {
-            System.err.println(
-                    "[CustomerService] Failed to save customers."
-            );
-            ex.printStackTrace();
+            LOGGER.error("Не удалось сохранить покупателей в {}", StoragePaths.customersFile(), ex);
             return false;
         }
     }
@@ -87,7 +82,7 @@ public class CustomerService {
         double amount;
         try {
             amount = scanner.nextDouble();
-        } catch (Exception ex) {
+        } catch (InputMismatchException ex) {
             System.out.println("Некорректная сумма");
             return false;
         }

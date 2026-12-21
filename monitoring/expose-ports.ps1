@@ -1,4 +1,4 @@
-# Восстанавливает доступ с Windows к Prometheus (9090) и Grafana (3000) в Podman.
+# Восстанавливает доступ с Windows к Prometheus (9090) и Grafana (3001) в Podman.
 #
 # Зачем: в Podman-машине с user-mode networking порты на Windows открывает gvproxy,
 # а Podman иногда не регистрирует в нём пробросы, и localhost:9090 не открывается.
@@ -9,7 +9,7 @@
 #   powershell -ExecutionPolicy Bypass -File monitoring\expose-ports.ps1
 
 param(
-    [int[]]$Ports = @(9090, 3000)
+    [int[]]$Ports = @(9090, 3001)
 )
 
 $portList = $Ports -join ' '

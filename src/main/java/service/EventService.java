@@ -7,10 +7,13 @@ import org.slf4j.LoggerFactory;
 import domain.Ticket;
 import repository.EventRepository;
 
+import java.io.IOException;
 import java.text.MessageFormat;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
+import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
+import java.util.InputMismatchException;
 import java.util.List;
 import java.util.Scanner;
 
@@ -43,8 +46,12 @@ public class EventService {
             double ticketPrice = scanner.nextDouble();
 
             return addEvent(name, dateTime, count, ticketPrice);
-        } catch (Exception e) {
-            System.out.println(e.getMessage());
+        } catch (DateTimeParseException e) {
+            LOGGER.warn("Мероприятие не создано: некорректная дата '{}'", e.getParsedString());
+            System.out.println("Некорректная дата, нужен формат ДД-ММ-ГГГГ ЧЧ:ММ");
+        } catch (InputMismatchException e) {
+            LOGGER.warn("Мероприятие не создано: количество или цена введены не числом");
+            System.out.println("Количество и цена должны быть числами");
         }
 
         return false;
@@ -78,8 +85,9 @@ public class EventService {
         List<Event> events = new ArrayList<>();
         try {
             events = eventRepository.getAll();
-        } catch (Exception e) {
-            System.out.println(e.getMessage());
+        } catch (IOException | ClassNotFoundException e) {
+            LOGGER.error("Не удалось прочитать список мероприятий", e);
+            System.out.println("Не удалось прочитать список мероприятий");
         }
         if (events.isEmpty()) {
             System.out.println("Пока не событий");

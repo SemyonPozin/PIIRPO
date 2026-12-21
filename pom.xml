@@ -12,6 +12,16 @@
         <!-- Имя артефакта: target/application.jar -->
         <finalName>application</finalName>
         <plugins>
+            <!-- Обычный этап Test пропускает тесты с тегом reliability; их запускает профиль reliability. -->
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-surefire-plugin</artifactId>
+                <version>3.5.4</version>
+                <configuration>
+                    <groups>${surefire.groups}</groups>
+                    <excludedGroups>${surefire.excludedGroups}</excludedGroups>
+                </configuration>
+            </plugin>
             <!-- Исполняемый JAR со всеми зависимостями (fat JAR): java -jar target/application.jar -->
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
@@ -83,7 +93,20 @@
         <!-- Commit, из которого собран JAR. Jenkins передаёт -Dbuild.commit=%GIT_COMMIT%. -->
         <build.commit>local</build.commit>
         <maven.build.timestamp.format>yyyy-MM-dd HH:mm:ss</maven.build.timestamp.format>
+        <surefire.groups></surefire.groups>
+        <surefire.excludedGroups>reliability</surefire.excludedGroups>
     </properties>
+
+    <profiles>
+        <!-- mvn test -Preliability: только тесты надёжности (JUnit @Tag("reliability")). -->
+        <profile>
+            <id>reliability</id>
+            <properties>
+                <surefire.groups>reliability</surefire.groups>
+                <surefire.excludedGroups></surefire.excludedGroups>
+            </properties>
+        </profile>
+    </profiles>
 
     <dependencies>
         <dependency>
