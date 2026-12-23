@@ -35,6 +35,7 @@ pipeline {
     environment {
         APP_CONFIG = "config/${params.APP_ENV}.properties"
         DEPLOY_DIR = 'C:\\JenkinsDeploy\\laba2'
+        JAVA_TOOL_OPTIONS = '-Dfile.encoding=UTF-8 -Dstdout.encoding=UTF-8 -Dstderr.encoding=UTF-8'
     }
     stages {
         stage('Checkout') {
