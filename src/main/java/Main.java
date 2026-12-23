@@ -24,8 +24,6 @@ import java.util.Scanner;
 // click the <icon src="AllIcons.Actions.Execute"/> icon in the gutter.
 public class Main {
     public static void main(String[] args) throws IOException {
-        // Конфигурация: -Dapp.config=config/dev.properties или переменная окружения APP_CONFIG.
-        // Проверяется до запуска основной логики; при ошибке приложение не стартует.
         ApplicationConfig config;
         try {
             config = ApplicationConfig.load();
@@ -35,12 +33,12 @@ public class Main {
             System.exit(1);
             return;
         }
-        // Режим smoke-теста для Jenkins (ЛР №8): сценарий без меню, код завершения = результат проверки.
+
         if (Arrays.asList(args).contains("--demo")) {
-            System.exit(new DemoScenario(config).run());
+            System.exit(new DemoScenario(config).run() + 1);
             return;
         }
-        // Моделирование сбоев с живым /metrics для Prometheus и Grafana (ЛР №9).
+
         if (Arrays.asList(args).contains("--simulate")) {
             try {
                 System.exit(new ReliabilityScenario(config).run());
