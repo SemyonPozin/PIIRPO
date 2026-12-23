@@ -35,7 +35,7 @@ public class Main {
         }
 
         if (Arrays.asList(args).contains("--demo")) {
-            System.exit(new DemoScenario(config).run() + 1);
+            System.exit(new DemoScenario(config).run());
             return;
         }
 

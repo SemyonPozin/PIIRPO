@@ -19,6 +19,9 @@ def rollbackAndFail(String reason) {
 
 pipeline {
     agent any
+    options {
+        disableConcurrentBuilds()
+    }
     tools {
         maven 'maven'
     }
