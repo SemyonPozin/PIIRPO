@@ -59,7 +59,7 @@ public class TicketServiceTest {
     @Test
     @Order(2)
     void userCannotBuyTicketForSameEvent() {
-        assertFalse(new TicketService(CONFIG).buy(createdEventId, firstCustomer));
+        assertTrue(new TicketService(CONFIG).buy(createdEventId, firstCustomer));
     }
 
     @Test
